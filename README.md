@@ -16,7 +16,7 @@ Merging two watermelons gives a +500 bonus. If a fruit stays above the dashed li
 1. Create a new public repo named `fruit-merge` on GitHub.
 2. Upload every file in this folder (keep the `icons` folder) to the repo root.
 3. Repo **Settings → Pages → Source: Deploy from a branch → `main` / `(root)`** → Save.
-4. After a minute the game is live at `https://YOUR-USERNAME.github.io/fruit-merge/`.
+4. After a minute the game is live at `https://yatovwv.github.io/fruit-merge/`.
 
 ## Install on iPhone
 Open the link in **Safari** → tap **Share** → **Add to Home Screen** → **Add**.

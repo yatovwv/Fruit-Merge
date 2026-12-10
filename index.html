@@ -99,6 +99,7 @@ const FRUITS = [
 const LAST = FRUITS.length - 1;
 const POINTS = FRUITS.map((_, i) => (i + 1) * (i + 2) / 2);
 const SPAWN_WEIGHTS = [34, 28, 20, 12, 6];
+const OPENING = [0, 0, 0, 1, 2]; // first drops: grape, grape, grape, strawberry, orange
 const TAU = Math.PI * 2;
 
 // ---------- Drawing helpers ----------
@@ -255,7 +256,7 @@ function drawSprite(c, t, x, y, r, angle = 0, alpha = 1) {
 // ---------- Game state ----------
 let fruits = [], particles = [], popups = [];
 let score = 0, best = +localStorage.getItem(BEST_KEY) || 0;
-let cur = 0, next = 0, aimX = W / 2, cooldown = 0, dangerT = 0, warn = 0, over = false, maxTier = 0;
+let cur = 0, next = 0, queued = 0, aimX = W / 2, cooldown = 0, dangerT = 0, warn = 0, over = false, maxTier = 0;
 const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
 
 function pick() {
@@ -263,6 +264,7 @@ function pick() {
   for (let i = 0; i < SPAWN_WEIGHTS.length; i++) { t -= SPAWN_WEIGHTS[i]; if (t < 0) return i; }
   return 0;
 }
+function nextFruit() { const t = queued < OPENING.length ? OPENING[queued] : pick(); queued++; return t; }
 function makeFruit(t, x, y, grow = 1) { return { t, x, y, vx: 0, vy: 0, a: Math.random() * TAU, grow, age: 0, m: false, cr: FRUITS[t].r }; }
 function radiusOf(f) { const g = f.grow; return FRUITS[f.t].r * (g >= 1 ? 1 : 0.5 + 0.5 * (1 - (1 - g) ** 3)); }
 function updateHud() { scoreEl.textContent = score; bestEl.textContent = Math.max(best, score); }
@@ -275,7 +277,7 @@ function drawNext() {
 
 function newGame() {
   fruits = []; particles = []; popups = []; score = 0; dangerT = 0; warn = 0; over = false; cooldown = 0.2; maxTier = 0;
-  cur = Math.floor(Math.random() * 3); next = pick();
+  queued = 0; cur = nextFruit(); next = nextFruit();
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   updateHud(); drawNext();
 }
@@ -283,7 +285,7 @@ function save() {
   try {
     if (over) { localStorage.removeItem(SAVE_KEY); return; }
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      score, cur, next, maxTier,
+      score, cur, next, maxTier, q: queued,
       f: fruits.map(f => [f.t, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.a * 100) / 100]),
     }));
   } catch (e) {}
@@ -292,7 +294,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (!s || !Array.isArray(s.f)) return false;
-    score = s.score | 0; cur = s.cur | 0; next = s.next | 0; maxTier = s.maxTier | 0;
+    score = s.score | 0; cur = s.cur | 0; next = s.next | 0; maxTier = s.maxTier | 0; queued = typeof s.q === 'number' ? s.q : 99;
     fruits = s.f.map(([t, x, y, a]) => { const f = makeFruit(t, x, y); f.a = a; f.age = 5; return f; });
     updateHud(); drawNext(); return true;
   } catch (e) { return false; }
@@ -373,7 +375,7 @@ function drop() {
   if (over || cooldown > 0 || isModalOpen()) return;
   const f = makeFruit(cur, aimX, DROP_Y); f.vy = 60;
   fruits.push(f); if (cur > maxTier) maxTier = cur;
-  cur = next; next = pick(); cooldown = 0.5; drawNext(); sfx.drop();
+  cur = next; next = nextFruit(); cooldown = 0.5; drawNext(); sfx.drop();
   const r = FRUITS[cur].r; aimX = Math.max(r, Math.min(W - r, aimX));
 }
 stage.addEventListener('pointerdown', e => { if (isModalOpen()) return; unlockAudio(); pointerActive = true; setAim(e); e.preventDefault(); });
@@ -532,7 +534,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // test hook
-window.__game = { get fruits() { return fruits; }, get score() { return score; }, drop: (x) => { aimX = x; cooldown = 0; drop(); } };
+window.__game = { get fruits() { return fruits; }, get cur() { return cur; }, get score() { return score; }, drop: (x) => { aimX = x; cooldown = 0; drop(); } };
 })();
 </script>
 </body>
